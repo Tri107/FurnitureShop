@@ -4,18 +4,59 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import toast from "react-hot-toast";
 
-import { getCollections, createCollection, updateCollection, deleteCollection,
+import {
+  getCollections,
+  createCollection,
+  updateCollection,
+  deleteCollection,
 } from "../../lib/api";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger} from "@/components/ui/dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage} from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
-import { Pencil, Trash2, Plus, Search, FolderKanban, Eye, EyeOff} from "lucide-react";
+import {
+  Pencil,
+  Trash2,
+  Plus,
+  Search,
+  FolderKanban,
+  Eye,
+  EyeOff,
+} from "lucide-react";
 
 const collectionSchema = z.object({
   collectionName: z.string().min(1, "Vui lòng nhập tên bộ sưu tập"),
@@ -45,6 +86,10 @@ export default function CollectionPage() {
   const [open, setOpen] = useState(false);
   const [editingCollection, setEditingCollection] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const [deletePopupOpen, setDeletePopupOpen] = useState(false);
+  const [deletingCollection, setDeletingCollection] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const form = useForm({
     resolver: zodResolver(collectionSchema),
@@ -118,11 +163,27 @@ export default function CollectionPage() {
     }
   };
 
-  const handleDelete = async (id, name) => {
+  const openDeletePopup = (item) => {
+    setDeletingCollection(item);
+    setDeletePopupOpen(true);
+  };
+
+  const closeDeletePopup = () => {
+    if (deleting) return;
+    setDeletePopupOpen(false);
+    setDeletingCollection(null);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingCollection) return;
+
     try {
-      await deleteCollection(id);
-      toast.success(`Đã xóa bộ sưu tập "${name}"`);
+      setDeleting(true);
+      await deleteCollection(deletingCollection.id);
+      toast.success(`Đã xóa bộ sưu tập "${deletingCollection.name}"`);
       await fetchCollectionList();
+      setDeletePopupOpen(false);
+      setDeletingCollection(null);
     } catch (error) {
       console.error("DELETE COLLECTION ERROR:", error);
       toast.error(
@@ -130,6 +191,8 @@ export default function CollectionPage() {
           error.message ||
           "Không thể xóa bộ sưu tập"
       );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -172,7 +235,8 @@ export default function CollectionPage() {
     { label: "Tổng bộ sưu tập", value: collections.length },
     {
       label: "Đang hoạt động",
-      value: collections.filter((item) => item.status === "Đang hoạt động").length,
+      value: collections.filter((item) => item.status === "Đang hoạt động")
+        .length,
     },
     {
       label: "Đang ẩn",
@@ -379,7 +443,7 @@ export default function CollectionPage() {
                       <Button
                         size="sm"
                         className="flex items-center gap-1 bg-red-600 text-white hover:bg-red-700"
-                        onClick={() => handleDelete(item.id, item.name)}
+                        onClick={() => openDeletePopup(item)}
                       >
                         <Trash2 size={14} />
                         Xóa
@@ -398,6 +462,34 @@ export default function CollectionPage() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={deletePopupOpen} onOpenChange={setDeletePopupOpen}>
+        <AlertDialogContent className="rounded-2xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xác nhận xóa bộ sưu tập</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn xóa bộ sưu tập{" "}
+              <span className="font-semibold text-foreground">
+                "{deletingCollection?.name}"
+              </span>{" "}
+              không? Hành động này không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={closeDeletePopup} disabled={deleting}>
+              Hủy
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              disabled={deleting}
+              className="bg-red-600 text-white hover:bg-red-700"
+            >
+              {deleting ? "Đang xóa..." : "Xác nhận xóa"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
